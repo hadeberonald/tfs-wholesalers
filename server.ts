@@ -24,12 +24,33 @@ const ladysmithWebhookRouter = require('./whatsapp-bot-branch2/src/routes/webhoo
 const ladysmithAnalyticsRouter = require('./whatsapp-bot-branch2/src/routes/analytics');
 const { connectDB: connectLadysmithDB } = require('./whatsapp-bot-branch2/src/config/db');
 
+// Vryheid (branch3) — same pattern as Ladysmith, with its own connection
+// (WHATSAPP_MONGODB_URI_3) and its own _3 env vars. Loaded inside try/catch so
+// a missing/invalid Vryheid setting can only ever disable the Vryheid bot —
+// it must never stop the storefront itself from booting.
+let vryheidWebhookRouter: any = null;
+let vryheidAnalyticsRouter: any = null;
+let connectVryheidDB: (() => Promise<unknown>) | null = null;
+try {
+  vryheidWebhookRouter = require('./whatsapp-bot-branch3/src/routes/webhook');
+  vryheidAnalyticsRouter = require('./whatsapp-bot-branch3/src/routes/analytics');
+  connectVryheidDB = require('./whatsapp-bot-branch3/src/config/db').connectDB;
+} catch (err: any) {
+  console.error('[Vryheid] WhatsApp bot NOT mounted:', err.message);
+}
+
 const whatsappApp = express();
-whatsappApp.use(express.json());
+// Keep the raw request bytes: Meta signs the exact body, and the Vryheid
+// webhook needs them to verify X-Hub-Signature-256.
+whatsappApp.use(express.json({ verify: (req: any, _res: any, buf: Buffer) => { req.rawBody = buf; } }));
 whatsappApp.use('/whatsapp-webhook', whatsappWebhookRouter);
 whatsappApp.use('/analytics', whatsappAnalyticsRouter);
 whatsappApp.use('/whatsapp-webhook-ladysmith', ladysmithWebhookRouter);
 whatsappApp.use('/analytics-ladysmith', ladysmithAnalyticsRouter);
+if (vryheidWebhookRouter && vryheidAnalyticsRouter) {
+  whatsappApp.use('/whatsapp-webhook-vryheid', vryheidWebhookRouter);
+  whatsappApp.use('/analytics-vryheid', vryheidAnalyticsRouter);
+}
 
 const dev  = process.env.NODE_ENV !== 'production';
 const port = parseInt(process.env.PORT || '3000', 10);
@@ -37,7 +58,15 @@ const port = parseInt(process.env.PORT || '3000', 10);
 const app    = next({ dev });
 const handle = app.getRequestHandler();
 
-Promise.all([app.prepare(), connectDB(), connectLadysmithDB()])
+Promise.all([
+  app.prepare(),
+  connectDB(),
+  connectLadysmithDB(),
+  // Vryheid failing to connect is logged but is not fatal for the storefront.
+  connectVryheidDB
+    ? connectVryheidDB().catch((e: any) => console.error('[Vryheid] MongoDB connection failed:', e.message))
+    : Promise.resolve(),
+])
   .then(() => {
   const httpServer = createServer((req, res) => {
     const parsedUrl = parse(req.url!, true);
@@ -88,6 +117,10 @@ Promise.all([app.prepare(), connectDB(), connectLadysmithDB()])
     console.log(`Dundee analytics mounted at /analytics`);
     console.log(`Ladysmith webhook mounted at /whatsapp-webhook-ladysmith`);
     console.log(`Ladysmith analytics mounted at /analytics-ladysmith`);
+    if (vryheidWebhookRouter) {
+      console.log(`Vryheid webhook mounted at /whatsapp-webhook-vryheid`);
+      console.log(`Vryheid analytics mounted at /analytics-vryheid`);
+    }
 
     // ── Payment safety net ───────────────────────────────────────────────────
     // Every 3 minutes ask Paystack about any order that is still unpaid and mark
