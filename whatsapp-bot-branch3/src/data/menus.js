@@ -55,6 +55,26 @@ module.exports = {
     ],
   },
 
+  // Shown after "Place an order" so the customer picks Retail or Wholesale —
+  // each routes to a different agent number (see config/agents.js).
+  orderTypeMenu: {
+    id: "order_type_menu",
+    header: "Place an order 📝🚗",
+    body: "What type of order would you like to place? ⬇️",
+    footer: "Tap to select an item",
+    buttonText: "Choose Order Type",
+    sections: [
+      {
+        title: "Order type",
+        rows: [
+          { id: "retail_order", title: "Retail orders 🛒", description: "" },
+          { id: "wholesale_order", title: "Wholesale orders 📦", description: "" },
+          { id: "main_menu", title: "Main Menu", description: "" },
+        ],
+      },
+    ],
+  },
+
   promotionsMenu: {
     id: "promotions_menu",
     header: "Promotions 💥",

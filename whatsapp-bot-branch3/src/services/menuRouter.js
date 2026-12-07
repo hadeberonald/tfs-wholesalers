@@ -11,6 +11,7 @@ const handoff = require("./handoff");
 const { logEvent } = require("./analytics");
 const PromoDocument = require("../models/PromoDocument");
 const { getMessage, buildMainMenu, buildPromotionsMenu } = require("./messages");
+const menus = require("../data/menus");
 
 const GREETING_WORDS = ["hi", "hello", "hey", "menu", "start", "hi there"];
 const MENU_OVERRIDE_WORDS = ["menu", "main menu"]; // wins even mid-handoff
@@ -74,13 +75,15 @@ async function handleIncomingMessage(waId, message) {
     return;
   }
 
-  if (session.currentMenu === "awaiting_order_name" && selection.kind === "text") {
+  const awaitingRetailName = session.currentMenu === "awaiting_order_name";
+  const awaitingWholesaleName = session.currentMenu === "awaiting_wholesale_order_name";
+  if ((awaitingRetailName || awaitingWholesaleName) && selection.kind === "text") {
     const name = selection.value;
     await setSession(waId, { orderName: name });
     await handoff.startHandoff(
       waId,
-      "orders",
-      `Order request from ${name}. Waiting on order details.`,
+      awaitingWholesaleName ? "wholesale_orders" : "orders",
+      `${awaitingWholesaleName ? "Wholesale order" : "Order"} request from ${name}. Waiting on order details.`,
       { name }
     );
     return;
@@ -132,10 +135,20 @@ async function routeRowSelection(waId, rowId) {
     }
 
     case "order":
-      await logEvent("order_started", { waId });
-      await sendText(waId, await getMessage("order_text"));
-      await setSession(waId, { currentMenu: "awaiting_order_name" });
+      await sendList(waId, menus.orderTypeMenu);
+      await setSession(waId, { currentMenu: "order_type_menu" });
       return;
+
+    case "retail_order":
+    case "wholesale_order": {
+      const wholesale = rowId === "wholesale_order";
+      await logEvent("order_started", { waId, meta: { orderType: wholesale ? "wholesale" : "retail" } });
+      await sendText(waId, await getMessage("order_text"));
+      await setSession(waId, {
+        currentMenu: wholesale ? "awaiting_wholesale_order_name" : "awaiting_order_name",
+      });
+      return;
+    }
 
     case "support":
       await sendText(waId, await getMessage("support_text"));
