@@ -33,7 +33,7 @@ interface Attachment { url: string; filename: string }
 
 const tplKey = (t: Template) => `${t.name}|${t.language}`;
 
-export default function SendView() {
+export default function SendView({ onSent }: { onSent?: () => void }) {
   const { slug } = useParams<{ slug: string }>();
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -52,6 +52,12 @@ export default function SendView() {
   const [busy, setBusy] = useState(false);
   const [statusLine, setStatusLine] = useState<{ tone: 'info' | 'ok' | 'bad'; text: string } | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Audience send
+  const [campaignName, setCampaignName] = useState('');
+  const [eligible, setEligible] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sendingAll, setSendingAll] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -183,7 +189,69 @@ export default function SendView() {
     }
   };
 
-  const canSend = !!spec && (!needsAttachment || !!attachment) && testNumber.trim().length >= 9 && !busy && !uploading;
+  const attachmentOk = !needsAttachment || !!attachment;
+  const canSend = !!spec && attachmentOk && testNumber.trim().length >= 9 && !busy && !uploading;
+  const testBlock = !spec
+    ? 'Choose a template first'
+    : uploading
+    ? 'Uploading the file…'
+    : !attachmentOk
+    ? 'Attach the file first'
+    : testNumber.trim().length < 9
+    ? 'Enter your WhatsApp number'
+    : null;
+
+  // Refresh the audience size right before asking for confirmation, so the admin
+  // confirms the real number — the server rejects the send if it changes after this.
+  const reviewAudience = async () => {
+    setSendingAll(true);
+    try {
+      const res = await fetch(`/api/admin/campaigns/contacts?branch=${slug}&filter=opted_in&page=1`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { toast.error(json.error || 'Could not check the audience'); return; }
+      setEligible(json.stats.eligible);
+      setConfirming(true);
+    } catch {
+      toast.error('Could not check the audience');
+    } finally {
+      setSendingAll(false);
+    }
+  };
+
+  const sendAudience = async () => {
+    if (!spec || eligible === null) return;
+    setSendingAll(true);
+    try {
+      const res = await fetch(`/api/admin/campaigns?branch=${slug}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'audience',
+          ...spec,
+          name: campaignName.trim(),
+          documentUrl: attachment?.url,
+          documentFilename: attachment?.filename,
+          expectedCount: eligible,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409 && typeof json.count === 'number') setEligible(json.count);
+        toast.error(json.error || 'Could not start the campaign');
+        return;
+      }
+      toast.success(`Campaign started for ${json.recipients} people`);
+      setConfirming(false);
+      setCampaignName('');
+      onSent?.();
+    } catch {
+      toast.error('Could not start the campaign');
+    } finally {
+      setSendingAll(false);
+    }
+  };
+
+  const audienceBlock = !spec ? 'Choose a template first' : !attachmentOk ? (uploading ? 'Uploading the file…' : 'Attach the file first') : null;
 
   if (!templates && !loadError) return <div className="text-sm text-slate-500">Loading templates…</div>;
 
@@ -272,6 +340,7 @@ export default function SendView() {
         <button onClick={sendTest} disabled={!canSend} className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-orange-600 text-white text-sm font-medium disabled:opacity-40">
           {busy ? 'Queueing…' : 'Send test'}
         </button>
+        {!canSend && testBlock && <p className="text-xs text-slate-500 mt-2">{testBlock}</p>}
         {statusLine && (
           <div className={`mt-3 rounded-lg border text-sm px-3 py-2 ${
             statusLine.tone === 'ok' ? 'border-green-200 bg-green-50 text-green-800'
@@ -279,6 +348,59 @@ export default function SendView() {
             : 'border-slate-200 bg-slate-50 text-slate-700'
           }`}>
             {statusLine.text}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border bg-white p-4">
+        <h3 className="font-medium text-slate-900 mb-1">Send to your subscribers</h3>
+        <p className="text-xs text-slate-500 mb-3">
+          Goes to everyone who is opted in and hasn't unsubscribed. People who reply STOP while it's sending are skipped.
+          Marketing templates are billed per delivered message.
+        </p>
+        <input
+          value={campaignName}
+          onChange={(e) => setCampaignName(e.target.value)}
+          maxLength={120}
+          placeholder="Campaign name (optional), e.g. Stokvel season"
+          className="w-full border rounded-lg px-3 py-2 text-sm mb-3"
+        />
+
+        {!confirming ? (
+          <>
+            <button
+              onClick={reviewAudience}
+              disabled={!!audienceBlock || sendingAll}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-medium disabled:opacity-40"
+            >
+              {sendingAll ? 'Checking…' : 'Review & send'}
+            </button>
+            {audienceBlock && <p className="text-xs text-slate-500 mt-2">{audienceBlock}</p>}
+          </>
+        ) : eligible === 0 ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm px-3 py-2">
+            Nobody is opted in yet, so there's no one to send to.
+            <button onClick={() => setConfirming(false)} className="ml-2 underline">Back</button>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-3">
+            <div className="text-sm text-slate-800">
+              Send <span className="font-medium">{spec?.templateName}</span>
+              {attachment ? <> with <span className="font-medium">{attachment.filename}</span></> : null} to{' '}
+              <span className="font-semibold">{eligible} {eligible === 1 ? 'person' : 'people'}</span>? This can't be undone, but you can pause or cancel while it runs.
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button
+                onClick={sendAudience}
+                disabled={sendingAll}
+                className="px-4 py-2 rounded-lg bg-orange-600 text-white text-sm font-medium disabled:opacity-40"
+              >
+                {sendingAll ? 'Starting…' : `Yes, send to ${eligible}`}
+              </button>
+              <button onClick={() => setConfirming(false)} disabled={sendingAll} className="px-4 py-2 rounded-lg border bg-white text-sm">
+                Cancel
+              </button>
+            </div>
           </div>
         )}
       </div>
