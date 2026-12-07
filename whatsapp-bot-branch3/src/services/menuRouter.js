@@ -12,9 +12,11 @@ const { logEvent } = require("./analytics");
 const PromoDocument = require("../models/PromoDocument");
 const { getMessage, buildMainMenu, buildPromotionsMenu } = require("./messages");
 const menus = require("../data/menus");
+const contacts = require("./contactStore");
 
 const GREETING_WORDS = ["hi", "hello", "hey", "menu", "start", "hi there"];
 const MENU_OVERRIDE_WORDS = ["menu", "main menu"]; // wins even mid-handoff
+const STOP_WORDS = ["stop", "stop promotions", "unsubscribe"];
 
 function extractSelection(message) {
   if (message.type === "interactive" && message.interactive?.type === "list_reply") {
@@ -65,6 +67,19 @@ async function handleIncomingMessage(waId, message) {
     await sendText(waId, await getMessage("welcome_text"));
     await sendList(waId, await buildMainMenu());
     await setSession(waId, { currentMenu: "main_menu" });
+    return;
+  }
+
+  // Opt-out: the campaign template's "Stop promotions" button always works; a typed STOP
+  // works unless the customer is mid-chat with an agent (then it's just a message to them).
+  const stopButton =
+    message.type === "button" && /stop/i.test(`${message.button?.text || ""} ${message.button?.payload || ""}`);
+  const stopText =
+    session.mode !== "handoff" && selection.kind === "text" && STOP_WORDS.includes(selection.value.toLowerCase());
+  if (stopButton || stopText) {
+    await contacts.optOut(waId);
+    await logEvent("promo_opt_out", { waId });
+    await sendText(waId, menus.textReplies.promo_optout);
     return;
   }
 
@@ -149,6 +164,14 @@ async function routeRowSelection(waId, rowId) {
       });
       return;
     }
+
+    case "promo_optin":
+      await contacts.optIn(waId, "bot_menu");
+      await logEvent("promo_opt_in", { waId });
+      await sendText(waId, menus.textReplies.promo_optin);
+      await sendList(waId, await buildMainMenu());
+      await setSession(waId, { currentMenu: "main_menu" });
+      return;
 
     case "support":
       await sendText(waId, await getMessage("support_text"));

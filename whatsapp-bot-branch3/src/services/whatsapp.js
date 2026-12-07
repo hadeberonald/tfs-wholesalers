@@ -1,7 +1,7 @@
 const axios = require("axios");
 const FormData = require("form-data");
 const fs = require("fs");
-const { ORDERS_AGENT, SUPPORT_AGENT } = require("../config/agents");
+const { ORDERS_AGENT, SUPPORT_AGENT, WHOLESALE_AGENT } = require("../config/agents");
 const { logEvent } = require("./analytics");
 
 // _3 suffix = Vryheid's own WABA credentials. GRAPH_API_VERSION isn't a
@@ -28,7 +28,7 @@ const client = axios.create({
 
 // Messages TO agents are already counted via agent_message/customer_message
 // in handoff.js — logging them again here would double-count "messages sent".
-const AGENT_SET = new Set([ORDERS_AGENT, SUPPORT_AGENT].filter(Boolean));
+const AGENT_SET = new Set([ORDERS_AGENT, SUPPORT_AGENT, WHOLESALE_AGENT].filter(Boolean));
 
 /**
  * Fire-and-forget outbound logging. Never let analytics logging break an

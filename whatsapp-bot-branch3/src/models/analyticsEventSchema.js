@@ -21,6 +21,8 @@ const schema = new mongoose.Schema({
       "message_received",
       "message_status",
       "handoff_failed",
+      "promo_opt_in",
+      "promo_opt_out",
     ],
   },
   waId: { type: String, index: true, default: null },

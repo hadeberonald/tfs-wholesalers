@@ -6,6 +6,8 @@ const { markAsRead } = require("../services/whatsapp");
 const handoff = require("../services/handoff");
 const { logEvent } = require("../services/analytics");
 const { claimMessage } = require("../services/dedupe");
+const { touchContact } = require("../services/contactStore");
+const CampaignRecipient = require("../models/CampaignRecipient");
 
 // _3 suffix = Vryheid's own credentials, set separately in Meta's App
 // Dashboard for the Vryheid WABA/App.
@@ -63,7 +65,42 @@ router.get("/", (req, res) => {
 });
 
 /** Delivery/read/failed receipts for messages WE sent. */
+/**
+ * Keeps Campaign recipients in step with Meta's receipts (matched on the
+ * message id we stored when sending). Only ever moves a recipient forward —
+ * receipts can arrive out of order.
+ */
+async function updateCampaignRecipient(status) {
+  if (!status.id) return;
+  const next = status.status;
+  if (next === "delivered") {
+    await CampaignRecipient.updateOne({ wamid: status.id, status: "sent" }, { $set: { status: "delivered", updatedAt: new Date() } });
+  } else if (next === "read") {
+    await CampaignRecipient.updateOne(
+      { wamid: status.id, status: { $in: ["sent", "delivered"] } },
+      { $set: { status: "read", updatedAt: new Date() } }
+    );
+  } else if (next === "failed") {
+    await CampaignRecipient.updateOne(
+      { wamid: status.id, status: { $in: ["sent", "delivered"] } },
+      {
+        $set: {
+          status: "failed",
+          errorCode: status.errors?.[0]?.code != null ? String(status.errors[0].code) : null,
+          errorMessage: String(status.errors?.[0]?.error_data?.details || status.errors?.[0]?.title || "Failed").slice(0, 300),
+          updatedAt: new Date(),
+        },
+      }
+    );
+  }
+}
+
 async function handleStatus(status) {
+  try {
+    await updateCampaignRecipient(status);
+  } catch (err) {
+    console.error("updateCampaignRecipient failed:", err.message);
+  }
   if (handoff.isAgentNumber(status.recipient_id)) return; // agent-directed, not customer analytics
   await logEvent("message_status", {
     waId: status.recipient_id || null,
@@ -86,7 +123,7 @@ async function handleStatus(status) {
   }
 }
 
-async function handleMessage(message) {
+async function handleMessage(message, profileName) {
   const waId = message.from; // sender's WhatsApp ID (phone number, no +)
 
   // Meta re-delivers when it doesn't get a quick 200 — never act twice.
@@ -99,6 +136,8 @@ async function handleMessage(message) {
   // double-counted as customer "messages received".
   if (!handoff.isAgentNumber(waId)) {
     await logEvent("message_received", { waId, meta: { messageType: message.type } });
+    // Save the number for Campaigns. Not marketing consent, and never allowed to break the reply.
+    await touchContact(waId, profileName).catch((err) => console.error("touchContact failed:", err.message));
   }
 
   await markAsRead(message.id).catch((err) =>
@@ -147,7 +186,8 @@ router.post("/", async (req, res) => {
 
       for (const message of value.messages || []) {
         try {
-          await handleMessage(message);
+          const profileName = (value.contacts || []).find((c) => c.wa_id === message.from)?.profile?.name;
+          await handleMessage(message, profileName);
         } catch (err) {
           console.error("Error handling inbound message:", err.response?.data || err);
         }

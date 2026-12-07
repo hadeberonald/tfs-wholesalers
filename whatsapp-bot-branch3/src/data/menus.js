@@ -50,6 +50,7 @@ module.exports = {
           { id: "location", title: "Location 📍", description: "" },
           { id: "support", title: "Customer support 🏬", description: "" },
           { id: "specials", title: "Daily specials 🥳", description: "" },
+          { id: "promo_optin", title: "Promo updates 🔔", description: "" },
         ],
       },
     ],
@@ -96,6 +97,11 @@ module.exports = {
   // Static replies keyed by row id — text-only responses, and fallbacks for
   // retail_promo / wholesale_promo / specials when no file has been uploaded.
   textReplies: {
+    promo_optin:
+      `You're subscribed to ${BUSINESS_NAME} promo updates ✅\n\nWe'll send you our specials and campaigns. ` +
+      `Reply STOP at any time to unsubscribe.`,
+    promo_optout:
+      "You've been unsubscribed from promo updates 👍 You can subscribe again any time from the main menu.",
     location:
       "📍 TFS Vryheid\n\nPlease contact us for our address and trading hours.",
     support:
