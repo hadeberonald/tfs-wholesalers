@@ -120,6 +120,12 @@ Promise.all([
     if (vryheidWebhookRouter) {
       console.log(`Vryheid webhook mounted at /whatsapp-webhook-vryheid`);
       console.log(`Vryheid analytics mounted at /analytics-vryheid`);
+      // Sends queued Vryheid Campaigns in the background (resumes after a restart).
+      try {
+        require('./whatsapp-bot-branch3/src/services/campaignSender').startCampaignWorker();
+      } catch (err: any) {
+        console.error('[Vryheid] Campaign worker NOT started:', err.message);
+      }
     }
 
     // ── Payment safety net ───────────────────────────────────────────────────

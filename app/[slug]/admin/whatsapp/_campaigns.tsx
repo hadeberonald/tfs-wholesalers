@@ -5,10 +5,12 @@
 import { useState } from 'react';
 import ContactsView from './_contacts';
 import ImportView from './_import';
+import SendView from './_send';
 
 const SECTIONS = [
   { key: 'contacts', label: 'Contacts' },
   { key: 'import', label: 'Import' },
+  { key: 'send', label: 'Send' },
 ] as const;
 
 type Section = (typeof SECTIONS)[number]['key'];
@@ -37,7 +39,7 @@ export default function CampaignsTab() {
         ))}
       </div>
 
-      {section === 'contacts' ? <ContactsView /> : <ImportView />}
+      {section === 'contacts' ? <ContactsView /> : section === 'import' ? <ImportView /> : <SendView />}
     </div>
   );
 }
