@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { uploadToCloudinary } from '@/lib/cloudinary';
+import CampaignsTab from './_campaigns';
 
 type Period = 'week' | 'month' | 'custom';
 
@@ -843,8 +844,9 @@ function PromoFilesTab() {
 export default function WhatsAppAdminPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const initialTab = tabParam === 'files' ? 'files' : tabParam === 'messages' ? 'messages' : 'analytics';
-  const [tab, setTab] = useState<'analytics' | 'files' | 'messages'>(initialTab);
+  const initialTab =
+    tabParam === 'files' ? 'files' : tabParam === 'messages' ? 'messages' : tabParam === 'campaigns' ? 'campaigns' : 'analytics';
+  const [tab, setTab] = useState<'analytics' | 'files' | 'messages' | 'campaigns'>(initialTab);
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
@@ -853,8 +855,8 @@ export default function WhatsAppAdminPage() {
         Analytics for the customer-facing WhatsApp bot, the promo/specials files it sends, and the wording of its messages.
       </p>
 
-      <div className="flex gap-1 border-b mb-6">
-        {(['analytics', 'files', 'messages'] as const).map((t) => (
+      <div className="flex gap-1 border-b mb-6 overflow-x-auto whitespace-nowrap">
+        {(['analytics', 'files', 'messages', 'campaigns'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -862,12 +864,12 @@ export default function WhatsAppAdminPage() {
               tab === t ? 'border-orange-600 text-orange-600' : 'border-transparent text-slate-500 hover:text-slate-700'
             }`}
           >
-            {t === 'analytics' ? 'Analytics' : t === 'files' ? 'Promo Files' : 'Bot Messages'}
+            {t === 'analytics' ? 'Analytics' : t === 'files' ? 'Promo Files' : t === 'messages' ? 'Bot Messages' : 'Campaigns'}
           </button>
         ))}
       </div>
 
-      {tab === 'analytics' ? <AnalyticsTab /> : tab === 'files' ? <PromoFilesTab /> : <BotMessagesTab />}
+      {tab === 'analytics' ? <AnalyticsTab /> : tab === 'files' ? <PromoFilesTab /> : tab === 'campaigns' ? <CampaignsTab /> : <BotMessagesTab />}
     </div>
   );
 }
