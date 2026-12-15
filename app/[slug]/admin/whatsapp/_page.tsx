@@ -70,6 +70,7 @@ const ENGAGEMENT_LABELS: Record<string, string> = {
   promotions: 'Promotions Menu Views',
   retail_promo: 'Retail Promotions Views',
   wholesale_promo: 'Wholesale Promotions Views',
+  butchery_promo: 'Butchery Promotions Views',
   specials: 'Daily Specials Views',
   support: 'Customer Support',
   order: 'Order Started',
@@ -79,6 +80,7 @@ const ENGAGEMENT_LABELS: Record<string, string> = {
 const PROMO_LABELS: Record<string, string> = {
   retail_promo: 'Retail Promotion',
   wholesale_promo: 'Wholesale Promotion',
+  butchery_promo: 'Butchery Promotion',
   daily_specials: 'Daily Specials',
 };
 
@@ -660,7 +662,7 @@ const PdfKpi = ({ label, value, growth }: { label: string; value: number | strin
 
 // ─── Promo Files tab (unchanged behavior, moved from the old standalone page) ─
 
-type PromoKey = 'retail_promo' | 'wholesale_promo' | 'daily_specials';
+type PromoKey = 'retail_promo' | 'wholesale_promo' | 'butchery_promo' | 'daily_specials';
 
 interface PromoDoc {
   key: PromoKey;
@@ -673,6 +675,7 @@ interface PromoDoc {
 const SLOTS: { key: PromoKey; label: string; hint: string; defaultCaption: string }[] = [
   { key: 'retail_promo', label: 'Retail Promotion', hint: 'Sent when a customer selects Promotions → Retail Promotion', defaultCaption: 'Retail Promotion' },
   { key: 'wholesale_promo', label: 'Wholesale Promotion', hint: 'Sent when a customer selects Promotions → Wholesale Promotion', defaultCaption: 'Wholesale Promotion' },
+  { key: 'butchery_promo', label: 'Butchery Promotion', hint: 'Sent when a customer selects Promotions → Butchery Promotion (Vryheid only)', defaultCaption: 'Butchery Promotion' },
   { key: 'daily_specials', label: 'Daily Specials', hint: 'Sent when a customer selects Daily Specials from the main menu', defaultCaption: 'Daily Specials' },
 ];
 
@@ -680,7 +683,7 @@ function PromoFilesTab() {
   const { slug } = useParams<{ slug: string }>();
   const [docs, setDocs] = useState<Record<string, PromoDoc>>({});
   const [captions, setCaptions] = useState<Record<PromoKey, string>>({
-    retail_promo: '', wholesale_promo: '', daily_specials: '',
+    retail_promo: '', wholesale_promo: '', butchery_promo: '', daily_specials: '',
   });
   const [loading, setLoading] = useState(true);
   const [uploadingKey, setUploadingKey] = useState<PromoKey | null>(null);
@@ -699,6 +702,7 @@ function PromoFilesTab() {
         setCaptions((prev) => ({
           retail_promo: byKey.retail_promo?.caption ?? prev.retail_promo,
           wholesale_promo: byKey.wholesale_promo?.caption ?? prev.wholesale_promo,
+          butchery_promo: byKey.butchery_promo?.caption ?? prev.butchery_promo,
           daily_specials: byKey.daily_specials?.caption ?? prev.daily_specials,
         }));
       } else {
@@ -787,7 +791,7 @@ function PromoFilesTab() {
 
   return (
     <div className="space-y-4 max-w-3xl">
-      {SLOTS.map((slot) => {
+      {SLOTS.filter((s) => s.key !== 'butchery_promo' || slug === 'vryheid').map((slot) => {
         const doc = docs[slot.key];
         const isUploading = uploadingKey === slot.key;
         const isDeleting = deletingKey === slot.key;

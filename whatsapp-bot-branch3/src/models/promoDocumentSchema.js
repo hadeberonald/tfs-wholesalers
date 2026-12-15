@@ -20,7 +20,7 @@ const schema = new mongoose.Schema({
     required: true,
     unique: true,
     index: true,
-    enum: ["retail_promo", "wholesale_promo", "daily_specials"],
+    enum: ["retail_promo", "wholesale_promo", "butchery_promo", "daily_specials"],
   },
   fileUrl: { type: String, required: true },   // Cloudinary secure_url
   filename: { type: String, required: true },  // shown to the customer as the doc's filename

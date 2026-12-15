@@ -1,7 +1,7 @@
-// app/[slug]/admin/whatsapp/_send.tsx — Campaigns › Send (test send for now)
+// app/[slug]/admin/whatsapp/_send.tsx — Campaigns › Send
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { uploadToCloudinary } from '@/lib/cloudinary';
@@ -48,10 +48,6 @@ export default function SendView({ onSent }: { onSent?: () => void }) {
 
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [testNumber, setTestNumber] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [statusLine, setStatusLine] = useState<{ tone: 'info' | 'ok' | 'bad'; text: string } | null>(null);
-  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Audience send
   const [campaignName, setCampaignName] = useState('');
@@ -73,7 +69,7 @@ export default function SendView({ onSent }: { onSent?: () => void }) {
         }
       })
       .catch(() => { if (!cancelled) setLoadError('Could not load templates'); });
-    return () => { cancelled = true; if (pollRef.current) clearTimeout(pollRef.current); };
+    return () => { cancelled = true; };
   }, [slug]);
 
   const manualMode = loadError !== null;
@@ -128,79 +124,7 @@ export default function SendView({ onSent }: { onSent?: () => void }) {
     }
   };
 
-  const poll = (campaignId: string, attempt = 0) => {
-    pollRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/admin/campaigns/${campaignId}?branch=${slug}`);
-        const json = await res.json().catch(() => ({}));
-        const c = json.campaign;
-        const counts = c?.counts || {};
-        const problem = json.problems?.[0];
-
-        if (c?.status === 'failed' || c?.status === 'paused') {
-          setStatusLine({ tone: 'bad', text: c.error || 'The test could not be sent.' });
-          return;
-        }
-        if (problem) {
-          setStatusLine({ tone: 'bad', text: `Not sent: ${problem.errorMessage || 'unknown error'}${problem.errorCode ? ` (code ${problem.errorCode})` : ''}` });
-          return;
-        }
-        if (counts.read) return setStatusLine({ tone: 'ok', text: 'Delivered and read ✅' });
-        if (counts.delivered) return setStatusLine({ tone: 'ok', text: 'Delivered to the phone ✅' });
-        if (counts.sent && attempt >= 8) {
-          return setStatusLine({ tone: 'info', text: 'Sent to WhatsApp. No delivery receipt yet — check the phone.' });
-        }
-        setStatusLine({ tone: 'info', text: counts.sent ? 'Sent — waiting for delivery…' : 'Queued — sending…' });
-        if (attempt < 20) poll(campaignId, attempt + 1);
-      } catch {
-        if (attempt < 20) poll(campaignId, attempt + 1);
-      }
-    }, 3000);
-  };
-
-  const sendTest = async () => {
-    if (!spec) return;
-    if (pollRef.current) clearTimeout(pollRef.current);
-    setBusy(true);
-    setStatusLine(null);
-    try {
-      const res = await fetch(`/api/admin/campaigns?branch=${slug}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'test',
-          ...spec,
-          documentUrl: attachment?.url,
-          documentFilename: attachment?.filename,
-          testNumber,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(json.error || 'Could not queue the test');
-        return;
-      }
-      setStatusLine({ tone: 'info', text: 'Queued — sending…' });
-      poll(json.campaignId);
-    } catch {
-      toast.error('Could not queue the test');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const attachmentOk = !needsAttachment || !!attachment;
-  const canSend = !!spec && attachmentOk && testNumber.trim().length >= 9 && !busy && !uploading;
-  const testBlock = !spec
-    ? 'Choose a template first'
-    : uploading
-    ? 'Uploading the file…'
-    : !attachmentOk
-    ? 'Attach the file first'
-    : testNumber.trim().length < 9
-    ? 'Enter your WhatsApp number'
-    : null;
-
   // Refresh the audience size right before asking for confirmation, so the admin
   // confirms the real number — the server rejects the send if it changes after this.
   const reviewAudience = async () => {
@@ -326,37 +250,11 @@ export default function SendView({ onSent }: { onSent?: () => void }) {
       )}
 
       <div className="rounded-xl border bg-white p-4">
-        <h3 className="font-medium text-slate-900 mb-1">Send a test</h3>
-        <p className="text-xs text-slate-500 mb-3">
-          Goes only to the number below and ignores opt-in. Marketing templates are billed per delivered message, tests included.
-        </p>
-        <input
-          value={testNumber}
-          onChange={(e) => setTestNumber(e.target.value)}
-          inputMode="tel"
-          placeholder="Your WhatsApp number, e.g. 0735550001"
-          className="w-full border rounded-lg px-3 py-2 text-sm mb-3"
-        />
-        <button onClick={sendTest} disabled={!canSend} className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-orange-600 text-white text-sm font-medium disabled:opacity-40">
-          {busy ? 'Queueing…' : 'Send test'}
-        </button>
-        {!canSend && testBlock && <p className="text-xs text-slate-500 mt-2">{testBlock}</p>}
-        {statusLine && (
-          <div className={`mt-3 rounded-lg border text-sm px-3 py-2 ${
-            statusLine.tone === 'ok' ? 'border-green-200 bg-green-50 text-green-800'
-            : statusLine.tone === 'bad' ? 'border-red-200 bg-red-50 text-red-800'
-            : 'border-slate-200 bg-slate-50 text-slate-700'
-          }`}>
-            {statusLine.text}
-          </div>
-        )}
-      </div>
-
-      <div className="rounded-xl border bg-white p-4">
         <h3 className="font-medium text-slate-900 mb-1">Send to your subscribers</h3>
         <p className="text-xs text-slate-500 mb-3">
           Goes to everyone who is opted in and hasn't unsubscribed. People who reply STOP while it's sending are skipped.
-          Marketing templates are billed per delivered message.
+          Marketing templates are billed per delivered message. To try a new template safely, import just your own
+          number first so the audience is one person.
         </p>
         <input
           value={campaignName}

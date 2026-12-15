@@ -140,9 +140,12 @@ async function routeRowSelection(waId, rowId) {
       return;
 
     case "retail_promo":
-    case "wholesale_promo": {
-      const fallbackKey = rowId === "retail_promo" ? "retail_promo_fallback_text" : "wholesale_promo_fallback_text";
-      const fallback = await getMessage(fallbackKey);
+    case "wholesale_promo":
+    case "butchery_promo": {
+      const fallback =
+        rowId === "butchery_promo"
+          ? menus.textReplies.butchery_promo
+          : await getMessage(rowId === "retail_promo" ? "retail_promo_fallback_text" : "wholesale_promo_fallback_text");
       await sendPromoDocument(waId, rowId, fallback);
       await sendList(waId, await buildMainMenu());
       await setSession(waId, { currentMenu: "main_menu" });

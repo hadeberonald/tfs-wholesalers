@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb';
 
 export const dynamic = 'force-dynamic';
 
-const VALID_KEYS = ['retail_promo', 'wholesale_promo', 'daily_specials'] as const;
+const VALID_KEYS = ['retail_promo', 'wholesale_promo', 'butchery_promo', 'daily_specials'] as const;
 type PromoKey = (typeof VALID_KEYS)[number];
 
 // Matches the captions that used to be hardcoded in menus.js — used whenever
@@ -14,6 +14,7 @@ type PromoKey = (typeof VALID_KEYS)[number];
 const DEFAULT_CAPTIONS: Record<PromoKey, string> = {
   retail_promo: 'Retail Promotion',
   wholesale_promo: 'Wholesale Promotion',
+  butchery_promo: 'Butchery Promotion',
   daily_specials: 'Daily Specials',
 };
 
@@ -153,6 +154,9 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  if (key === 'butchery_promo' && slug !== 'vryheid') {
+    return NextResponse.json({ error: 'Butchery Promotion is only available for Vryheid' }, { status: 400 });
+  }
   if (!fileUrl || !filename) {
     return NextResponse.json({ error: 'fileUrl and filename are required' }, { status: 400 });
   }
@@ -210,6 +214,9 @@ export async function DELETE(request: NextRequest) {
       { error: `key must be one of: ${VALID_KEYS.join(', ')}` },
       { status: 400 }
     );
+  }
+  if (key === 'butchery_promo' && slug !== 'vryheid') {
+    return NextResponse.json({ error: 'Butchery Promotion is only available for Vryheid' }, { status: 400 });
   }
 
   const result = await getPromoDocumentModel(slug);

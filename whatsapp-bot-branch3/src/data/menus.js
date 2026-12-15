@@ -88,6 +88,7 @@ module.exports = {
         rows: [
           { id: "retail_promo", title: "Retail Promotion", description: "" },
           { id: "wholesale_promo", title: "Wholesale Promotion", description: "" },
+          { id: "butchery_promo", title: "Butchery Promotion", description: "" },
           { id: "main_menu", title: "Main Menu", description: "" },
         ],
       },
@@ -112,6 +113,8 @@ module.exports = {
       "Sorry, the retail promotion isn't available right now. Please check back soon.",
     wholesale_promo:
       "Sorry, the wholesale promotion isn't available right now. Please check back soon.",
+    butchery_promo:
+      "Sorry, the butchery promotion isn't available right now. Please check back soon.",
     order:
       "Welcome to the TFS Vryheid orders & deliveries on WhatsApp 📝🚗\n\n" +
       "Please give us your name so we know who we're speaking to.\n\n" +

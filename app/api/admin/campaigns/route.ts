@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorizeCampaigns, normalizeWaId, MAX_AUDIENCE } from '@/lib/campaign-api';
+import { authorizeCampaigns, MAX_AUDIENCE } from '@/lib/campaign-api';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,8 +32,7 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/admin/campaigns
-// mode "test": sends to one number (ignores opt-in — it's the admin's own phone).
-// mode "audience": sends to every opted-in, not-opted-out contact; the client
+// Sends to every opted-in, not-opted-out contact; the client
 // must echo back the count it showed the admin (expectedCount) so a stale
 // screen can never trigger a bigger send than the one that was confirmed.
 export async function POST(request: NextRequest) {
@@ -47,7 +46,7 @@ export async function POST(request: NextRequest) {
   const headerFormat = ['NONE', 'DOCUMENT', 'IMAGE'].includes(b.headerFormat) ? b.headerFormat : 'NONE';
   const bodyVarCount = b.bodyVarCount === 1 ? 1 : 0;
   const stopButtonIndex = Number.isInteger(b.stopButtonIndex) && b.stopButtonIndex >= 0 && b.stopButtonIndex <= 9 ? b.stopButtonIndex : null;
-  const mode = b.mode === 'test' ? 'test' : 'audience';
+  if (b.mode === 'test') return NextResponse.json({ error: 'Test sends have been removed' }, { status: 400 });
 
   if (!/^[a-z0-9_]{1,512}$/.test(templateName)) return NextResponse.json({ error: 'Invalid template name' }, { status: 400 });
   if (!/^[a-z]{2,3}(_[A-Za-z]{2})?$/.test(language)) return NextResponse.json({ error: 'Invalid template language' }, { status: 400 });
@@ -67,35 +66,27 @@ export async function POST(request: NextRequest) {
 
   const name = (String(b.name || '').trim() || `${templateName} ${new Date().toISOString().slice(0, 10)}`).slice(0, 120);
 
-  let recipients: { waId: string; name: string | null }[] = [];
-  if (mode === 'test') {
-    const waId = normalizeWaId(b.testNumber);
-    if (!waId) return NextResponse.json({ error: 'Enter a valid test number' }, { status: 400 });
-    const known = await Contact.findOne({ waId }).select('name').lean();
-    recipients = [{ waId, name: known?.name || null }];
-  } else {
-    const contacts = await Contact.find({ optedIn: true, optedOut: { $ne: true } }).select('waId name').lean();
-    if (contacts.length === 0) {
-      return NextResponse.json({ error: 'There are no opted-in contacts to send to yet' }, { status: 400 });
-    }
-    if (contacts.length > MAX_AUDIENCE) {
-      return NextResponse.json(
-        { error: `That's ${contacts.length} contacts — the limit per campaign is ${MAX_AUDIENCE} (Meta also caps how many people you can message per day).` },
-        { status: 400 }
-      );
-    }
-    if (b.expectedCount !== contacts.length) {
-      return NextResponse.json(
-        { error: `The audience changed (now ${contacts.length} contacts) — refresh and confirm again`, count: contacts.length },
-        { status: 409 }
-      );
-    }
-    recipients = contacts.map((c: any) => ({ waId: c.waId, name: c.name || null }));
+  const contacts = await Contact.find({ optedIn: true, optedOut: { $ne: true } }).select('waId name').lean();
+  if (contacts.length === 0) {
+    return NextResponse.json({ error: 'There are no opted-in contacts to send to yet' }, { status: 400 });
   }
+  if (contacts.length > MAX_AUDIENCE) {
+    return NextResponse.json(
+      { error: `That's ${contacts.length} contacts — the limit per campaign is ${MAX_AUDIENCE} (Meta also caps how many people you can message per day).` },
+      { status: 400 }
+    );
+  }
+  if (b.expectedCount !== contacts.length) {
+    return NextResponse.json(
+      { error: `The audience changed (now ${contacts.length} contacts) — refresh and confirm again`, count: contacts.length },
+      { status: 409 }
+    );
+  }
+  const recipients: { waId: string; name: string | null }[] = contacts.map((c: any) => ({ waId: c.waId, name: c.name || null }));
 
   // Created "paused/preparing" so the sender can't see a half-filled campaign; flipped to queued below.
   const campaign = await Campaign.create({
-    name: mode === 'test' ? `TEST — ${name}` : name,
+    name,
     templateName,
     language,
     headerFormat,
@@ -103,7 +94,7 @@ export async function POST(request: NextRequest) {
     documentFilename,
     bodyVarCount,
     stopButtonIndex,
-    isTest: mode === 'test',
+    isTest: false,
     status: 'paused',
     error: 'preparing',
     createdBy: ctx.auth.userId,
