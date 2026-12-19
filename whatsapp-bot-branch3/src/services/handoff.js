@@ -3,11 +3,11 @@ const { sendText, sendList } = require("./whatsapp");
 const { getSession, setSession } = require("./sessionStore");
 const conversations = require("./conversationStore");
 const { logEvent } = require("./analytics");
-const { ORDERS_AGENT, SUPPORT_AGENT, WHOLESALE_AGENT, CLOSE_COMMANDS } = require("../config/agents");
+const { ORDERS_AGENT, SUPPORT_AGENT, WHOLESALE_AGENT, BUTCHERY_AGENT, CLOSE_COMMANDS } = require("../config/agents");
 const menus = require("../data/menus");
 const { buildMainMenu } = require("./messages");
 
-const AGENT_NUMBERS = new Set([ORDERS_AGENT, SUPPORT_AGENT, WHOLESALE_AGENT]);
+const AGENT_NUMBERS = new Set([ORDERS_AGENT, SUPPORT_AGENT, WHOLESALE_AGENT, BUTCHERY_AGENT]);
 const QUEUE_COMMANDS = ["/queue", "/list", "/who"];
 
 function isAgentNumber(waId) {
@@ -16,7 +16,13 @@ function isAgentNumber(waId) {
 
 async function startHandoff(customerWaId, queue, contextLine, meta = {}) {
   const agentWaId =
-    queue === "orders" ? ORDERS_AGENT : queue === "wholesale_orders" ? WHOLESALE_AGENT : SUPPORT_AGENT;
+    queue === "orders"
+      ? ORDERS_AGENT
+      : queue === "wholesale_orders"
+      ? WHOLESALE_AGENT
+      : queue === "butchery_orders"
+      ? BUTCHERY_AGENT
+      : SUPPORT_AGENT;
 
   const entry = await conversations.addToQueue(agentWaId, customerWaId, { queueType: queue, ...meta });
 
@@ -25,6 +31,8 @@ async function startHandoff(customerWaId, queue, contextLine, meta = {}) {
       ? "🛒 New retail order"
       : queue === "wholesale_orders"
       ? "📦 New wholesale order"
+      : queue === "butchery_orders"
+      ? "🥩 New butchery order"
       : "💬 New support query";
   const nameLine = meta.name ? `Name: ${meta.name}\n` : "";
 

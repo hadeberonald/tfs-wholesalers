@@ -117,6 +117,12 @@ Promise.all([
     console.log(`Dundee analytics mounted at /analytics`);
     console.log(`Ladysmith webhook mounted at /whatsapp-webhook-ladysmith`);
     console.log(`Ladysmith analytics mounted at /analytics-ladysmith`);
+    // Sends queued Ladysmith Campaigns in the background (resumes after a restart).
+    try {
+      require('./whatsapp-bot-branch2/src/services/campaignSender').startCampaignWorker();
+    } catch (err: any) {
+      console.error('[Ladysmith] Campaign worker NOT started:', err.message);
+    }
     if (vryheidWebhookRouter) {
       console.log(`Vryheid webhook mounted at /whatsapp-webhook-vryheid`);
       console.log(`Vryheid analytics mounted at /analytics-vryheid`);

@@ -70,6 +70,7 @@ module.exports = {
         rows: [
           { id: "retail_order", title: "Retail orders 🛒", description: "" },
           { id: "wholesale_order", title: "Wholesale orders 📦", description: "" },
+          { id: "butchery_order", title: "Butchery orders 🥩", description: "" },
           { id: "main_menu", title: "Main Menu", description: "" },
         ],
       },

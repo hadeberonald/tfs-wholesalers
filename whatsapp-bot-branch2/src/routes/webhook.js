@@ -4,10 +4,42 @@ const { handleIncomingMessage } = require("../services/menuRouter");
 const { markAsRead } = require("../services/whatsapp");
 const handoff = require("../services/handoff");
 const { logEvent } = require("../services/analytics");
+const { touchContact } = require("../services/contactStore");
+const CampaignRecipient = require("../models/CampaignRecipient");
 
 // _2 suffix = Ladysmith's own verify token, set separately in Meta's
 // App Dashboard for the Ladysmith WABA/App.
 const { VERIFY_TOKEN_2: VERIFY_TOKEN } = process.env;
+
+/**
+ * Keeps Campaign recipients in step with Meta's receipts (matched on the
+ * message id stored when sending). Only ever moves a recipient forward —
+ * receipts can arrive out of order.
+ */
+async function updateCampaignRecipient(status) {
+  if (!status.id) return;
+  const next = status.status;
+  if (next === "delivered") {
+    await CampaignRecipient.updateOne({ wamid: status.id, status: "sent" }, { $set: { status: "delivered", updatedAt: new Date() } });
+  } else if (next === "read") {
+    await CampaignRecipient.updateOne(
+      { wamid: status.id, status: { $in: ["sent", "delivered"] } },
+      { $set: { status: "read", updatedAt: new Date() } }
+    );
+  } else if (next === "failed") {
+    await CampaignRecipient.updateOne(
+      { wamid: status.id, status: { $in: ["sent", "delivered"] } },
+      {
+        $set: {
+          status: "failed",
+          errorCode: status.errors?.[0]?.code != null ? String(status.errors[0].code) : null,
+          errorMessage: String(status.errors?.[0]?.error_data?.details || status.errors?.[0]?.title || "Failed").slice(0, 300),
+          updatedAt: new Date(),
+        },
+      }
+    );
+  }
+}
 
 /**
  * GET /webhook
@@ -48,6 +80,9 @@ router.post("/", async (req, res) => {
     // for both "messages delivered" and all pricing analytics.
     if (value?.statuses) {
       for (const status of value.statuses) {
+        await updateCampaignRecipient(status).catch((err) =>
+          console.error("updateCampaignRecipient failed:", err.message)
+        );
         if (handoff.isAgentNumber(status.recipient_id)) continue; // agent-directed, not customer analytics
         await logEvent("message_status", {
           waId: status.recipient_id || null,
@@ -74,6 +109,9 @@ router.post("/", async (req, res) => {
     // customer-originated traffic to match "messages received" as sold.
     if (!handoff.isAgentNumber(waId)) {
       await logEvent("message_received", { waId, meta: { messageType: message.type } });
+      // Save the number for Campaigns. Not marketing consent, and never allowed to break the reply.
+      const profileName = (value.contacts || []).find((c) => c.wa_id === waId)?.profile?.name;
+      await touchContact(waId, profileName).catch((err) => console.error("touchContact failed:", err.message));
     }
 
     await markAsRead(message.id).catch((err) =>

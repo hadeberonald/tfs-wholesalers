@@ -92,13 +92,14 @@ async function handleIncomingMessage(waId, message) {
 
   const awaitingRetailName = session.currentMenu === "awaiting_order_name";
   const awaitingWholesaleName = session.currentMenu === "awaiting_wholesale_order_name";
-  if ((awaitingRetailName || awaitingWholesaleName) && selection.kind === "text") {
+  const awaitingButcheryName = session.currentMenu === "awaiting_butchery_order_name";
+  if ((awaitingRetailName || awaitingWholesaleName || awaitingButcheryName) && selection.kind === "text") {
     const name = selection.value;
     await setSession(waId, { orderName: name });
     await handoff.startHandoff(
       waId,
-      awaitingWholesaleName ? "wholesale_orders" : "orders",
-      `${awaitingWholesaleName ? "Wholesale order" : "Order"} request from ${name}. Waiting on order details.`,
+      awaitingWholesaleName ? "wholesale_orders" : awaitingButcheryName ? "butchery_orders" : "orders",
+      `${awaitingWholesaleName ? "Wholesale order" : awaitingButcheryName ? "Butchery order" : "Order"} request from ${name}. Waiting on order details.`,
       { name }
     );
     return;
@@ -158,12 +159,18 @@ async function routeRowSelection(waId, rowId) {
       return;
 
     case "retail_order":
-    case "wholesale_order": {
-      const wholesale = rowId === "wholesale_order";
-      await logEvent("order_started", { waId, meta: { orderType: wholesale ? "wholesale" : "retail" } });
+    case "wholesale_order":
+    case "butchery_order": {
+      const orderType = rowId === "wholesale_order" ? "wholesale" : rowId === "butchery_order" ? "butchery" : "retail";
+      await logEvent("order_started", { waId, meta: { orderType } });
       await sendText(waId, await getMessage("order_text"));
       await setSession(waId, {
-        currentMenu: wholesale ? "awaiting_wholesale_order_name" : "awaiting_order_name",
+        currentMenu:
+          orderType === "wholesale"
+            ? "awaiting_wholesale_order_name"
+            : orderType === "butchery"
+            ? "awaiting_butchery_order_name"
+            : "awaiting_order_name",
       });
       return;
     }

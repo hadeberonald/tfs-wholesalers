@@ -23,6 +23,13 @@ module.exports = {
     process.env.ORDERS_AGENT_NUMBER_3 ||
     "27000000001",
 
+  // Butchery orders: same idea — own number once BUTCHERY_AGENT_NUMBER_3 is set,
+  // otherwise Vryheid's own orders agent (never another branch's).
+  BUTCHERY_AGENT:
+    process.env.BUTCHERY_AGENT_NUMBER_3 ||
+    process.env.ORDERS_AGENT_NUMBER_3 ||
+    "27000000001",
+
   // Any of these agent numbers, typed as a message BY the agent, hands the
   // customer back to the bot and shows them the main menu again.
   CLOSE_COMMANDS: ["/close", "/end", "/menu", "close chat", "done"],
