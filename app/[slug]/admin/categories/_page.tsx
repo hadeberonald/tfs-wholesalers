@@ -10,6 +10,7 @@ import {
 import toast from 'react-hot-toast';
 import { uploadToCloudinary } from '@/lib/cloudinary';
 import { useBranch } from '@/lib/branch-context';
+import AppCategoriesPanel from './AppCategoriesPanel';
 
 interface Category {
   _id: string;
@@ -56,6 +57,7 @@ export default function AdminCategoriesPage() {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [uploadingIcon,   setUploadingIcon]   = useState(false); // ← new
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<'categories' | 'app'>('categories');
   const [formData, setFormData] = useState<FormData>(EMPTY_FORM);
 
   useEffect(() => {
@@ -304,15 +306,35 @@ export default function AdminCategoriesPage() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-4xl font-bold text-brand-black mb-2">Categories</h1>
-            <p className="text-gray-600">Manage your product categories for {branch.displayName}</p>
+            <p className="text-gray-600">Manage your product categories and the app's category tiles for {branch.displayName}</p>
           </div>
-          <button
-            onClick={() => { resetForm(); setShowModal(true); }}
-            className="flex items-center space-x-2 bg-brand-orange text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors"
-          >
-            <Plus className="w-5 h-5" /><span>Add Category</span>
-          </button>
+          {tab === 'categories' && (
+            <button
+              onClick={() => { resetForm(); setShowModal(true); }}
+              className="flex items-center space-x-2 bg-brand-orange text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors"
+            >
+              <Plus className="w-5 h-5" /><span>Add Category</span>
+            </button>
+          )}
         </div>
+
+        {/* Tabs */}
+        <div className="flex gap-6 border-b border-gray-200 mb-6">
+          {([['categories', 'Categories'], ['app', 'App Categories']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`pb-3 -mb-px text-sm font-semibold border-b-2 transition-colors ${tab === key ? 'border-brand-orange text-brand-orange' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'app' ? (
+          <AppCategoriesPanel branchName={branch.displayName} categories={categories} />
+        ) : (
+          <>
 
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -326,6 +348,8 @@ export default function AdminCategoriesPage() {
           </div>
         ) : (
           <div>{categories.map(cat => renderCategory(cat))}</div>
+        )}
+          </>
         )}
 
         {/* ── Modal ──────────────────────────────────────────────────────── */}
