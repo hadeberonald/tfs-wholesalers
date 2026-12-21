@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { uploadToCloudinary } from '@/lib/cloudinary';
 import { useBranch } from '@/lib/branch-context';
 import AppCategoriesPanel from './AppCategoriesPanel';
+import CategoryMosaicPanel from './CategoryMosaicPanel';
 
 interface Category {
   _id: string;
@@ -57,7 +58,7 @@ export default function AdminCategoriesPage() {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [uploadingIcon,   setUploadingIcon]   = useState(false); // ← new
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'categories' | 'app'>('categories');
+  const [tab, setTab] = useState<'categories' | 'app' | 'mosaic'>('categories');
   const [formData, setFormData] = useState<FormData>(EMPTY_FORM);
 
   useEffect(() => {
@@ -320,7 +321,7 @@ export default function AdminCategoriesPage() {
 
         {/* Tabs */}
         <div className="flex gap-6 border-b border-gray-200 mb-6">
-          {([['categories', 'Categories'], ['app', 'App Categories']] as const).map(([key, label]) => (
+          {([['categories', 'Categories'], ['app', 'App Categories'], ['mosaic', 'Category Mosaic']] as const).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -333,6 +334,8 @@ export default function AdminCategoriesPage() {
 
         {tab === 'app' ? (
           <AppCategoriesPanel branchName={branch.displayName} categories={categories} />
+        ) : tab === 'mosaic' ? (
+          <CategoryMosaicPanel branchName={branch.displayName} />
         ) : (
           <>
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
@@ -14,7 +14,7 @@ import { SpecialsBanner } from '@/components/home/SpecialsBanner';
 import { TopPicksCarousel, type TopPicksHandle } from '@/components/home/TopPicksCarousel';
 import { useFloatingNavInset } from '@/components/nav/FloatingTabBar';
 import { initialNotifications, mosaicTiles } from '@/data/mock';
-import { useAppCategories, useFeaturedProducts, useMoreProducts, useSpecials } from '@/lib/queries';
+import { useAppCategories, useFeaturedProducts, useMoreProducts, useMosaicImages, useSpecials } from '@/lib/queries';
 import { useShopNav } from '@/state/ShopNavProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 import { layout } from '@/theme/layout';
@@ -41,6 +41,13 @@ export default function HomeScreen() {
   const featured = useFeaturedProducts();
   const specials = useSpecials();
   const more = useMoreProducts(6);
+  const mosaicImages = useMosaicImages();
+
+  // Titles/copy are fixed in the app; only the photos come from the dashboard (placeholders until one is uploaded).
+  const mosaic = useMemo(
+    () => mosaicTiles.map((t) => (mosaicImages.data?.[t.id] ? { ...t, image: { uri: mosaicImages.data[t.id] } } : t)) as typeof mosaicTiles,
+    [mosaicImages.data],
+  );
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -134,7 +141,7 @@ export default function HomeScreen() {
         ) : null}
 
         <View style={styles.gap} />
-        <CategoryMosaic tiles={mosaicTiles} onPressTile={() => openShop({ type: 'all' })} />
+        <CategoryMosaic tiles={mosaic} onPressTile={() => openShop({ type: 'all' })} />
 
         {more.isLoading ? (
           <>

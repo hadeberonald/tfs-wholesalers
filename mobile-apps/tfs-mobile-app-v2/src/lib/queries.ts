@@ -1,9 +1,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import api from './api';
 import { FEATURED_LIMIT } from './constants';
-import { mapAppCategory, mapCategory, mapProduct, mapSpecials } from './mappers';
+import { mapAppCategory, mapCategory, mapProduct, mapSpecials, resolveImageUrl } from './mappers';
 import { branchIdOf, useStore } from './store';
-import type { ApiAppCategory, ApiCategory, ApiProduct, ApiSpecial, AppCategory, Category, Product } from './types';
+import type { ApiAppCategory, ApiMosaicTile, ApiCategory, ApiProduct, ApiSpecial, AppCategory, Category, Product } from './types';
 
 export function useBranchId() {
   return useStore((s) => branchIdOf(s.branch));
@@ -45,6 +45,29 @@ export function useAppCategories() {
     queryFn: async () => {
       const { data } = await api.get('/api/app-categories', { params: { branchId } });
       return ((data?.appCategories ?? []) as ApiAppCategory[]).map(mapAppCategory);
+    },
+  });
+}
+
+/**
+ * Dashboard-managed images for the three fixed mosaic tiles, keyed by tile id
+ * ('butchery' | 'produce' | 'deli'). Missing/failed => the bundled placeholder photo is used.
+ */
+export function useMosaicImages() {
+  const branchId = useBranchId();
+  return useQuery<Record<string, string>>({
+    queryKey: ['category-mosaic', branchId],
+    enabled: !!branchId,
+    staleTime: 5 * MINUTE,
+    retry: 1,
+    queryFn: async () => {
+      const { data } = await api.get('/api/category-mosaic', { params: { branchId } });
+      const out: Record<string, string> = {};
+      for (const t of (data?.tiles ?? []) as ApiMosaicTile[]) {
+        const url = resolveImageUrl(t.image);
+        if (url) out[t.key] = url;
+      }
+      return out;
     },
   });
 }

@@ -117,6 +117,12 @@ export interface Category {
   image?: string;
 }
 
+/** One of the three fixed home-screen mosaic tiles; the dashboard only controls its image. */
+export interface ApiMosaicTile {
+  key: string;
+  image?: string;
+}
+
 /** A tile in the home-screen strip, managed in the dashboard's "App Categories" section. */
 export interface ApiAppCategory {
   _id: string;
