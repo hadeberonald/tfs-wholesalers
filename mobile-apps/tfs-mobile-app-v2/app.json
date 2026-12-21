@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "tfs-mobile-app-v2",
+    "slug": "tfs-mobile-app-v2",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ff5400",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "tfs",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TFS uses your location to find your nearest branch."
+        }
+      ],
+      [
+        "@howincodes/expo-dynamic-app-icon",
+        {
+          "icons": {
+            "dundee": {
+              "ios": "./assets/icons/dundee.png",
+              "android": {
+                "foregroundImage": "./assets/icons/dundee-foreground.png",
+                "backgroundColor": "#1b1b1b"
+              }
+            },
+            "vryheid": {
+              "ios": "./assets/icons/vryheid.png",
+              "android": {
+                "foregroundImage": "./assets/icons/vryheid-foreground.png",
+                "backgroundColor": "#1b1b1b"
+              }
+            },
+            "ladysmith": {
+              "ios": "./assets/icons/ladysmith.png",
+              "android": {
+                "foregroundImage": "./assets/icons/ladysmith-foreground.png",
+                "backgroundColor": "#1b1b1b"
+              }
+            }
+          }
+        }
+      ]
+    ]
+  }
+}
