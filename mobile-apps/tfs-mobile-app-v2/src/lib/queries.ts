@@ -1,9 +1,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import api from './api';
 import { FEATURED_LIMIT } from './constants';
-import { mapAppCategory, mapCategory, mapProduct, mapSpecials, resolveImageUrl } from './mappers';
+import { mapAppCategory, mapCategory, mapProduct, mapSpecials, mapTopPick, resolveImageUrl } from './mappers';
 import { branchIdOf, useStore } from './store';
-import type { ApiAppCategory, ApiMosaicTile, ApiCategory, ApiProduct, ApiSpecial, AppCategory, Category, Product } from './types';
+import type { ApiAppCategory, ApiMosaicTile, ApiTopPick, ApiCategory, ApiProduct, ApiSpecial, AppCategory, Category, Product } from './types';
 
 export function useBranchId() {
   return useStore((s) => branchIdOf(s.branch));
@@ -72,14 +72,38 @@ export function useMosaicImages() {
   });
 }
 
-/** Featured products for the gradient "Top picks" cards (max 15). */
-export function useFeaturedProducts() {
+/**
+ * "Top picks for you" (max 15): products chosen under Top Picks in the dashboard, each with its own
+ * transparent photo for the coloured cards. Out-of-stock/inactive picks are dropped server-side.
+ */
+export function useTopPicks() {
   const branchId = useBranchId();
   return useQuery<Product[]>({
-    queryKey: ['products', 'featured', branchId],
+    queryKey: ['top-picks', branchId],
     enabled: !!branchId,
     staleTime: 2 * MINUTE,
-    queryFn: async () => (await getProducts({ branchId, featured: 'true', limit: FEATURED_LIMIT })).products.slice(0, FEATURED_LIMIT),
+    queryFn: async () => {
+      const { data } = await api.get('/api/top-picks', { params: { branchId } });
+      return ((data?.topPicks ?? []) as ApiTopPick[])
+        .map(mapTopPick)
+        .filter((p): p is Product => !!p && !!p.heroImage)
+        .slice(0, FEATURED_LIMIT);
+    },
+  });
+}
+
+/** The home-screen specials banner image managed under Hero Banners > App Banner ('' = use the bundled default). */
+export function useAppBanner() {
+  const branchId = useBranchId();
+  return useQuery<string>({
+    queryKey: ['app-banner', branchId],
+    enabled: !!branchId,
+    staleTime: 5 * MINUTE,
+    retry: 1,
+    queryFn: async () => {
+      const { data } = await api.get('/api/app-banner', { params: { branchId } });
+      return resolveImageUrl(data?.image) ?? '';
+    },
   });
 }
 
@@ -132,19 +156,19 @@ export function useCategoryProducts(categoryId: string, pageSize = 20) {
   });
 }
 
-/** A similar in-stock product for the "consider an alternative" prompt. Never throws. */
-export async function fetchAlternative(product: Product, branchId?: string): Promise<Product | undefined> {
-  if (!branchId) return undefined;
+/** Up to 3 similar in-stock products for the "pick an alternative" prompt. Never throws; [] when none. */
+export async function fetchAlternatives(product: Product, branchId?: string): Promise<Product[]> {
+  if (!branchId) return [];
   try {
     const { products } = await getProducts({
       branchId,
       category: product.categories[0],
       excludeId: product.id,
       sort: 'random',
-      limit: 3,
+      limit: 4,
     });
-    return products.find((p) => p.id !== product.id);
+    return products.filter((p) => p.id !== product.id).slice(0, 3);
   } catch {
-    return undefined;
+    return [];
   }
 }

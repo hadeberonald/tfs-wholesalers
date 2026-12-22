@@ -5,6 +5,7 @@ import { Plus, Edit, Trash2, Image as ImageIcon, MoveUp, MoveDown, Eye, EyeOff, 
 import toast from 'react-hot-toast';
 import { uploadToCloudinary } from '@/lib/cloudinary';
 import { useBranch } from '@/lib/branch-context';
+import AppBannerPanel from './AppBannerPanel';
 
 interface HeroBanner {
   _id: string;
@@ -29,6 +30,7 @@ export default function HeroBannersPage() {
   const [uploadingMobile, setUploadingMobile] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingBanner, setEditingBanner] = useState<HeroBanner | null>(null);
+  const [tab, setTab] = useState<'hero' | 'app'>('hero');
   const [formData, setFormData] = useState({
     title: '',
     subtitle: '',
@@ -291,16 +293,33 @@ export default function HeroBannersPage() {
               Desktop: 1920 × 800px (16:5) &nbsp;·&nbsp; Mobile: 900 × 1200px (portrait)
             </p>
           </div>
-          <button
-            onClick={() => { closeModal(); setShowModal(true); }}
-            className="btn-primary flex items-center space-x-2"
-          >
-            <Plus className="w-5 h-5" />
-            <span>Add Banner</span>
-          </button>
+          {tab === 'hero' && (
+            <button
+              onClick={() => { closeModal(); setShowModal(true); }}
+              className="btn-primary flex items-center space-x-2"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Add Banner</span>
+            </button>
+          )}
         </div>
 
-        {banners.length === 0 ? (
+        {/* Tabs */}
+        <div className="flex gap-6 border-b border-gray-200 mb-6">
+          {([['hero', 'Hero Banners'], ['app', 'App Banner']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`pb-3 -mb-px text-sm font-semibold border-b-2 transition-colors ${tab === key ? 'border-brand-orange text-brand-orange' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'app' ? (
+          <AppBannerPanel branchName={branch.displayName} />
+        ) : banners.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 text-center">
             <ImageIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
             <h3 className="text-xl font-semibold text-gray-900 mb-2">No banners yet</h3>

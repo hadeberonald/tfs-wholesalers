@@ -266,6 +266,18 @@ export default function CheckoutScreen() {
         isMultibuyBonus: item.isMultibuyBonus || false,
         isBonusItem: item.isBonusItem || false,
         autoAdded: item.autoAdded || false,
+        // Back-up product: delivered only if this item is out of stock when the order is packed.
+        alternative: item.alternative
+          ? {
+              productId: item.alternative.id,
+              variantId: item.alternative.variantId,
+              name: item.alternative.name,
+              variantName: item.alternative.variantName,
+              price: item.alternative.price,
+              sku: item.alternative.sku || '',
+              image: item.alternative.image,
+            }
+          : undefined,
         linkedToItemId: item.linkedToItemId,
         isComboItem: item.isComboItem || false,
         comboId: item.comboId,

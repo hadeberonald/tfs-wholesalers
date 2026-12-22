@@ -1,5 +1,5 @@
 import { API_URL } from './constants';
-import type { ApiAppCategory, ApiCategory, ApiProduct, ApiSpecial, AppCategory, Category, Product, ProductOption } from './types';
+import type { ApiAppCategory, ApiTopPick, ApiCategory, ApiProduct, ApiSpecial, AppCategory, Category, Product, ProductOption } from './types';
 
 /** Image fields may be absolute URLs or paths relative to the API host. */
 export function resolveImageUrl(u?: string | null): string | undefined {
@@ -61,6 +61,11 @@ export function mapProduct(p: ApiProduct): Product {
     categories: (p.categories ?? []).map(String),
     options,
   };
+}
+
+export function mapTopPick(t: ApiTopPick): Product | null {
+  if (!t.product) return null;
+  return { ...mapProduct(t.product), heroImage: resolveImageUrl(t.image) };
 }
 
 export function mapAppCategory(c: ApiAppCategory): AppCategory {

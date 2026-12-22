@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { pickerOptionsFor, realOption } from '@/lib/options';
 import type { Product, ProductOption } from '@/lib/types';
 import { useAddToCart } from '@/state/AddToCartProvider';
 import { useProductDetail } from '@/state/ProductDetailProvider';
@@ -31,8 +32,10 @@ export function ProductCard({ product, variant = 'normal', width }: Props) {
   const { openProduct } = useProductDetail();
 
   const hasOptions = product.options.length > 0;
+  // Every card offers "Pick options". A product without variants lists one row: the product itself.
+  const pickerOptions = useMemo(() => pickerOptionsFor(product), [product]);
   const [option, setOption] = useState<ProductOption | undefined>(() =>
-    product.options.find((o) => o.id === product.preselectOptionId),
+    pickerOptions.find((o) => o.id === product.preselectOptionId),
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [qty, setQty] = useState(1);
@@ -51,7 +54,7 @@ export function ProductCard({ product, variant = 'normal', width }: Props) {
   const price = option?.price ?? product.price;
   const originalPrice = option ? option.originalPrice : product.originalPrice;
   const stock = option?.stock ?? product.stock;
-  const image = option?.image ?? product.image;
+  const image = product.heroImage ?? option?.image ?? product.image;
 
   const handleAdd = () => {
     if (hasOptions && !option) {
@@ -59,7 +62,7 @@ export function ProductCard({ product, variant = 'normal', width }: Props) {
       return;
     }
     // May show the "consider an alternative" modal before actually adding.
-    requestAdd(product, qty, option, () => {
+    requestAdd(product, qty, realOption(option), () => {
       setQty(1);
       setJustAdded(true);
     });
@@ -68,7 +71,7 @@ export function ProductCard({ product, variant = 'normal', width }: Props) {
   return (
     // The whole card opens the product details; the pills/buttons inside handle their own taps.
     <Pressable
-      onPress={() => openProduct(product, option?.id)}
+      onPress={() => openProduct(product, realOption(option)?.id)}
       accessibilityRole="button"
       accessibilityLabel={`${product.name} details`}
       style={[
@@ -99,26 +102,17 @@ export function ProductCard({ product, variant = 'normal', width }: Props) {
         <RemoteImage uri={image} style={styles.image} placeholderSize={36} />
       </View>
 
-      {hasOptions ? (
-        <Pressable
-          onPress={() => setPickerOpen(true)}
-          style={[styles.pill, styles.optionPill, { backgroundColor: theme.primary }]}
-          accessibilityRole="button"
-          accessibilityLabel="Pick options"
-        >
-          <Text style={[styles.pillText, type.medium]} numberOfLines={1}>
-            {option?.name ?? 'Pick options'}
-          </Text>
-          <Ionicons name="chevron-down" size={14} color="#fff" />
-        </Pressable>
-      ) : (
-        // Simple product: nothing to pick, so the pill just shows the unit (same size/colour as the picker pill).
-        <View style={[styles.pill, styles.optionPill, { backgroundColor: theme.primary }]}>
-          <Text style={[styles.pillText, type.medium]} numberOfLines={1}>
-            {product.unitLabel ?? 'Standard'}
-          </Text>
-        </View>
-      )}
+      <Pressable
+        onPress={() => setPickerOpen(true)}
+        style={[styles.pill, styles.optionPill, { backgroundColor: theme.primary }]}
+        accessibilityRole="button"
+        accessibilityLabel="Pick options"
+      >
+        <Text style={[styles.pillText, type.medium]} numberOfLines={1}>
+          {option?.name ?? 'Pick options'}
+        </Text>
+        <Ionicons name="chevron-down" size={14} color="#fff" />
+      </Pressable>
 
       <Text style={[styles.name, type.bold, { color: textColor }]} numberOfLines={1}>
         {product.name}
@@ -163,20 +157,18 @@ export function ProductCard({ product, variant = 'normal', width }: Props) {
         </View>
       </View>
 
-      {hasOptions && (
-        <OptionPickerModal
-          visible={pickerOpen}
-          title={product.name}
-          options={product.options}
-          selectedId={option?.id}
-          onSelect={(o) => {
-            setOption(o);
-            setQty(1);
-            setPickerOpen(false);
-          }}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
+      <OptionPickerModal
+        visible={pickerOpen}
+        title={product.name}
+        options={pickerOptions}
+        selectedId={option?.id}
+        onSelect={(o) => {
+          setOption(o);
+          setQty(1);
+          setPickerOpen(false);
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </Pressable>
   );
 }

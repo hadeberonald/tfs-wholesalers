@@ -1,10 +1,17 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useShopNav } from '@/state/ShopNavProvider';
 import { layout } from '@/theme/layout';
 
+type Props = {
+  /** Dashboard-managed image. Empty/undefined falls back to the bundled banner. */
+  image?: string;
+  /** While the image URL is still being fetched, show a neutral block instead of flashing the default. */
+  loading?: boolean;
+};
+
 /** Clickable promo banner (377 x 174 ratio) that leads to the Specials page. */
-export function SpecialsBanner() {
+export function SpecialsBanner({ image, loading }: Props) {
   const { openShop } = useShopNav();
   return (
     <Pressable
@@ -13,7 +20,15 @@ export function SpecialsBanner() {
       accessibilityLabel="View specials"
       style={({ pressed }) => [styles.wrap, pressed && { transform: [{ scale: 0.98 }], opacity: 0.95 }]}
     >
-      <Image source={require('../../../assets/images/specials-banner.png')} style={styles.image} resizeMode="cover" />
+      {loading ? (
+        <View style={[styles.image, { backgroundColor: '#eeeeee' }]} />
+      ) : (
+        <Image
+          source={image ? { uri: image } : require('../../../assets/images/specials-banner.png')}
+          style={styles.image}
+          resizeMode="cover"
+        />
+      )}
     </Pressable>
   );
 }

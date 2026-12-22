@@ -1,16 +1,29 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { AlternativeModal } from '@/components/common/AlternativeModal';
 import { shouldPromptAlternative } from '@/config/alternatives';
-import { fetchAlternative } from '@/lib/queries';
-import { branchIdOf, CartItem, useStore } from '@/lib/store';
+import { fetchAlternatives } from '@/lib/queries';
+import { branchIdOf, CartAlternative, CartItem, useStore } from '@/lib/store';
 import type { Product, ProductOption } from '@/lib/types';
 
-type Pending = { product: Product; qty: number; option?: ProductOption; alternative: Product; onDone?: () => void };
+type Pending = { product: Product; qty: number; option?: ProductOption; alternatives: Product[]; onDone?: () => void };
 type Ctx = { requestAdd: (product: Product, qty: number, option?: ProductOption, onDone?: () => void) => void };
 
 const AddToCartContext = createContext<Ctx | null>(null);
 
-export function toCartItem(product: Product, qty: number, option?: ProductOption): CartItem {
+export function toCartAlternative(alt: Product): CartAlternative {
+  const opt = alt.options[0];
+  return {
+    id: alt.id,
+    variantId: opt?.id,
+    name: alt.name,
+    variantName: opt?.name,
+    price: opt?.price ?? alt.price,
+    image: opt?.image ?? alt.image ?? '',
+    sku: opt?.sku ?? alt.sku,
+  };
+}
+
+export function toCartItem(product: Product, qty: number, option?: ProductOption, alternative?: Product): CartItem {
   return {
     id: product.id,
     variantId: option?.id,
@@ -21,12 +34,15 @@ export function toCartItem(product: Product, qty: number, option?: ProductOption
     image: option?.image ?? product.image ?? '',
     quantity: qty,
     sku: option?.sku ?? product.sku,
+    alternative: alternative ? toCartAlternative(alternative) : undefined,
   };
 }
 
 /**
- * Every "add to cart" goes through requestAdd. When the product qualifies, a forced modal offers a
- * similar product (fetched from the API) first; the item is only added once the user chooses.
+ * Every "add to cart" goes through requestAdd. When the product qualifies, a forced modal asks the
+ * customer to pick a back-up alternative (fetched from the API) first. The ORIGINAL item is what goes
+ * in the cart; the alternative is stored on it and is only delivered if the original has run out when
+ * the order is packed. Cancelling adds nothing.
  */
 export function AddToCartProvider({ children }: { children: React.ReactNode }) {
   const addItem = useStore((s) => s.addItem);
@@ -40,21 +56,16 @@ export function AddToCartProvider({ children }: { children: React.ReactNode }) {
       };
       if (!shouldPromptAlternative(product)) return addOriginal();
 
-      const alternative = await fetchAlternative(product, branchIdOf(useStore.getState().branch));
-      if (!alternative) return addOriginal(); // nothing to suggest (or the lookup failed): just add it
-      setPending({ product, qty, option, alternative, onDone });
+      const alternatives = await fetchAlternatives(product, branchIdOf(useStore.getState().branch));
+      if (alternatives.length === 0) return addOriginal(); // nothing to suggest (or the lookup failed): just add it
+      setPending({ product, qty, option, alternatives, onDone });
     },
     [addItem],
   );
 
-  const finish = (useAlternative: boolean) => {
+  const confirm = (alternative: Product) => {
     if (!pending) return;
-    if (useAlternative) {
-      const alt = pending.alternative;
-      addItem(toCartItem(alt, pending.qty, alt.options[0]));
-    } else {
-      addItem(toCartItem(pending.product, pending.qty, pending.option));
-    }
+    addItem(toCartItem(pending.product, pending.qty, pending.option, alternative));
     pending.onDone?.();
     setPending(null);
   };
@@ -66,9 +77,9 @@ export function AddToCartProvider({ children }: { children: React.ReactNode }) {
       <AlternativeModal
         visible={!!pending}
         original={pending?.product}
-        alternative={pending?.alternative}
-        onKeepOriginal={() => finish(false)}
-        onUseAlternative={() => finish(true)}
+        alternatives={pending?.alternatives ?? []}
+        onConfirm={confirm}
+        onCancel={() => setPending(null)}
       />
     </AddToCartContext.Provider>
   );

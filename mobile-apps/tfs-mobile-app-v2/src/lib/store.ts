@@ -72,6 +72,17 @@ export interface User {
   phone?: string;
 }
 
+/** Back-up product the customer picked in case the original runs out of stock before we pack the order. */
+export interface CartAlternative {
+  id: string;
+  variantId?: string;
+  name: string;
+  variantName?: string;
+  price: number;
+  image: string;
+  sku?: string;
+}
+
 export interface CartItem {
   id: string;
   variantId?: string;
@@ -91,6 +102,8 @@ export interface CartItem {
   isMultibuyBonus?: boolean;
   isBonusItem?: boolean;
   autoAdded?: boolean;
+  /** Delivered only if the original is out of stock when the order is packed. */
+  alternative?: CartAlternative;
   linkedToItemId?: string;
   meetsSpecialRequirement?: boolean;
   isComboItem?: boolean;
@@ -180,10 +193,12 @@ export const useStore = create<StoreState>()(
               items: state.items.map((i) => {
                 if (item.variantId) {
                   return i.id === item.id && i.variantId === item.variantId
-                    ? { ...i, quantity: i.quantity + item.quantity }
+                    ? { ...i, quantity: i.quantity + item.quantity, alternative: item.alternative ?? i.alternative }
                     : i;
                 }
-                return i.id === item.id && !i.variantId ? { ...i, quantity: i.quantity + item.quantity } : i;
+                return i.id === item.id && !i.variantId
+                  ? { ...i, quantity: i.quantity + item.quantity, alternative: item.alternative ?? i.alternative }
+                  : i;
               }),
             };
           }

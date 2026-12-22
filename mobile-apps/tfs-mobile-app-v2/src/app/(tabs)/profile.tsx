@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
-  ChevronRight, Clock, CreditCard, Heart, LogOut, Mail, MapPin, Package, Phone, Settings, ShoppingBag, Tag, Trash2, TrendingUp, User,
+  ChevronRight, CreditCard, Heart, LogOut, Mail, MapPin, Package, Phone, Settings, Tag, Trash2, User,
 } from '@/components/icons';
 import { DrawerScreen } from '@/components/common/DrawerScreen';
 import PasswordResetModal from '@/components/PasswordResetModal';
@@ -18,7 +18,6 @@ interface Order {
   _id: string; orderNumber: string; items: any[]; total: number; status: string; createdAt: string;
 }
 
-const ACTIVE = ['pending', 'payment_pending', 'confirmed', 'preparing', 'picking', 'packaging', 'collecting', 'ready', 'out_for_delivery', 'out-for-delivery'];
 
 function statusColors(status: string): { bg: string; text: string } {
   switch (status) {
@@ -45,7 +44,6 @@ export default function ProfileScreen() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ totalOrders: 0, activeOrders: 0, totalSpent: 0 });
   const [deleting, setDeleting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -56,11 +54,6 @@ export default function ProfileScreen() {
       const res = await api.get(`/api/orders?userId=${user.id}`);
       const all: Order[] = res.data.orders || [];
       setOrders(all.slice(0, 3));
-      setStats({
-        totalOrders: all.length,
-        activeOrders: all.filter((o) => ACTIVE.includes(o.status)).length,
-        totalSpent: all.reduce((s, o) => s + (o.total || 0), 0),
-      });
     } catch (err) {
       console.error('[Profile] fetchOrders error:', err);
     } finally {
@@ -156,24 +149,6 @@ export default function ProfileScreen() {
           {!!user.phone && <View style={styles.metaRow}><Phone color={theme.primary} size={13} /><Text style={[styles.meta, type.regular]}>{user.phone}</Text></View>}
           <View style={styles.metaRow}><MapPin color={theme.primary} size={13} /><Text style={[styles.meta, type.regular]}>{branch?.displayName || branch?.name}</Text></View>
         </View>
-
-        {loading ? (
-          <ActivityIndicator color={theme.primary} style={{ paddingVertical: 20 }} />
-        ) : (
-          <View style={styles.statsRow}>
-            {[
-              { icon: <ShoppingBag color="#3b82f6" size={20} />, label: 'Orders', value: String(stats.totalOrders) },
-              { icon: <Clock color="#f59e0b" size={20} />, label: 'Active', value: String(stats.activeOrders) },
-              { icon: <TrendingUp color="#10b981" size={20} />, label: 'Spent', value: `R${stats.totalSpent.toFixed(0)}` },
-            ].map((s) => (
-              <View key={s.label} style={[styles.stat, { borderColor: theme.border }]}>
-                {s.icon}
-                <Text style={[styles.statValue, type.bold, { color: theme.ink }]}>{s.value}</Text>
-                <Text style={[styles.statLabel, type.regular, { color: theme.muted }]}>{s.label}</Text>
-              </View>
-            ))}
-          </View>
-        )}
 
         <View style={[styles.card, { borderColor: theme.border }]}>
           <View style={styles.cardHead}>
@@ -279,10 +254,6 @@ const styles = StyleSheet.create({
   heroName: { fontSize: 20, marginBottom: 4 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: 13, color: '#6b7280' },
-  statsRow: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, borderWidth: 2, borderRadius: 16, padding: 12, alignItems: 'center', gap: 6 },
-  statValue: { fontSize: 18 },
-  statLabel: { fontSize: 11 },
   card: { borderWidth: 2, borderRadius: layout.cardRadius, padding: 16 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   cardTitle: { fontSize: 16, marginBottom: 6 },

@@ -68,7 +68,10 @@ export function DrawerScreen({ title, onBack, resetKey, onEndReached, footer, ch
         >
           {children}
         </ScrollView>
-        {footer}
+        {footer ? (
+          // Keep pinned footers (e.g. the Checkout button) clear of the Android navigation buttons / gesture bar.
+          <View style={{ backgroundColor: theme.white, paddingBottom: insets.bottom }}>{footer}</View>
+        ) : null}
       </View>
     </View>
   );

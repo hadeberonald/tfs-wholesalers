@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useBranch } from '@/lib/branch-context';
+import TopPicksPanel from './TopPicksPanel';
 import { uploadMultipleToCloudinary } from '@/lib/cloudinary';
 import { useAuth } from '@/lib/auth-context';
 
@@ -152,6 +153,7 @@ function Toggle({
 export default function AdminProductsPage() {
   const params = useParams();
   const { branch, loading: branchLoading } = useBranch();
+  const [pageTab, setPageTab] = useState<'products' | 'top-picks'>('products');
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'super-admin';
 
@@ -818,14 +820,33 @@ export default function AdminProductsPage() {
               <span className="font-semibold text-orange-500">{totalProducts} total</span>
             </p>
           </div>
-          <button
-            onClick={() => { setEditingProduct(null); resetForm(); setShowModal(true); }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors shadow-sm"
-          >
-            <Plus className="w-5 h-5" /> Add Product
-          </button>
+          {pageTab === 'products' && (
+            <button
+              onClick={() => { setEditingProduct(null); resetForm(); setShowModal(true); }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors shadow-sm"
+            >
+              <Plus className="w-5 h-5" /> Add Product
+            </button>
+          )}
         </div>
 
+        {/* Tabs */}
+        <div className="flex gap-6 border-b border-gray-200 mb-6">
+          {([['products', 'Products'], ['top-picks', 'Top Picks']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setPageTab(key)}
+              className={`pb-3 -mb-px text-sm font-semibold border-b-2 transition-colors ${pageTab === key ? 'border-orange-500 text-orange-500' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {pageTab === 'top-picks' ? (
+          <TopPicksPanel branchName={branch.displayName} />
+        ) : (
+        <>
         {/* Search & Controls */}
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 mb-6">
           <div className="flex flex-col md:flex-row flex-wrap gap-3">
@@ -1174,6 +1195,8 @@ export default function AdminProductsPage() {
               </div>
             )}
           </>
+        )}
+        </>
         )}
       </div>
 

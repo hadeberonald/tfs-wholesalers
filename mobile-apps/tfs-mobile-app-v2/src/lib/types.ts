@@ -108,6 +108,8 @@ export interface Product {
   options: ProductOption[];
   /** Option to preselect (a special that targets one variant). */
   preselectOptionId?: string;
+  /** Transparent photo for the coloured Top Picks card. Always wins over option/product images on that card. */
+  heroImage?: string;
 }
 
 export interface Category {
@@ -115,6 +117,15 @@ export interface Category {
   name: string;
   slug: string;
   image?: string;
+}
+
+/** A "Top pick": a product plus the transparent photo uploaded for it in the dashboard. */
+export interface ApiTopPick {
+  _id: string;
+  /** Transparent PNG/WebP shown on the coloured card. */
+  image?: string;
+  order?: number;
+  product?: ApiProduct | null;
 }
 
 /** One of the three fixed home-screen mosaic tiles; the dashboard only controls its image. */

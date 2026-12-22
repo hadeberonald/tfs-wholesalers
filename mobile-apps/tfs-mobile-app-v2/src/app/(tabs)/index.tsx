@@ -14,7 +14,7 @@ import { SpecialsBanner } from '@/components/home/SpecialsBanner';
 import { TopPicksCarousel, type TopPicksHandle } from '@/components/home/TopPicksCarousel';
 import { useFloatingNavInset } from '@/components/nav/FloatingTabBar';
 import { initialNotifications, mosaicTiles } from '@/data/mock';
-import { useAppCategories, useFeaturedProducts, useMoreProducts, useMosaicImages, useSpecials } from '@/lib/queries';
+import { useAppBanner, useAppCategories, useMoreProducts, useMosaicImages, useSpecials, useTopPicks } from '@/lib/queries';
 import { useShopNav } from '@/state/ShopNavProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 import { layout } from '@/theme/layout';
@@ -38,9 +38,10 @@ export default function HomeScreen() {
   );
 
   const categories = useAppCategories();
-  const featured = useFeaturedProducts();
+  const featured = useTopPicks();
+  const banner = useAppBanner();
   const specials = useSpecials();
-  const more = useMoreProducts(6);
+  const more = useMoreProducts(12);
   const mosaicImages = useMosaicImages();
 
   // Titles/copy are fixed in the app; only the photos come from the dashboard (placeholders until one is uploaded).
@@ -100,7 +101,7 @@ export default function HomeScreen() {
           />
         ) : null}
 
-        {/* Top picks = featured products, max 15 */}
+        {/* Top picks = products chosen under Top Picks in the dashboard (transparent photo each), max 15 */}
         {featured.isLoading ? (
           <>
             <View style={styles.gap} />
@@ -119,7 +120,7 @@ export default function HomeScreen() {
         ) : null}
 
         <View style={styles.gap} />
-        <SpecialsBanner />
+        <SpecialsBanner image={banner.data} loading={banner.isLoading} />
 
         {specials.isLoading ? (
           <>

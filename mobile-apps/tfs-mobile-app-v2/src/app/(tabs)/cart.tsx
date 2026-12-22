@@ -108,6 +108,12 @@ export default function CartScreen() {
           <Text style={[styles.meta, type.regular, { color: theme.muted }]}>
             {l.quantity} × {formatPrice(l.price || 0)} each
           </Text>
+          {!!l.alternative && (
+            <Text style={[styles.meta, type.regular, { color: theme.muted }]} numberOfLines={2}>
+              If unavailable: {l.alternative.name}
+              {l.alternative.variantName ? ` — ${l.alternative.variantName}` : ''}
+            </Text>
+          )}
           {!!l.specialDescription && (showSpecial || locked) && (
             <View style={styles.specialBadge}>
               <Tag color="#059669" size={11} />
